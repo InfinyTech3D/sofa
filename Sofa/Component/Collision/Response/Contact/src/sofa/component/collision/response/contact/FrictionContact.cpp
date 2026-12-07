@@ -87,3 +87,7 @@ template class SOFA_COMPONENT_COLLISION_RESPONSE_CONTACT_API FrictionContact<Tri
 template class SOFA_COMPONENT_COLLISION_RESPONSE_CONTACT_API FrictionContact<RigidSphereModel, PointCollisionModel<sofa::defaulttype::Vec3Types>>;
 
 } //namespace sofa::component::collision::response::contact
+
+#ifdef __EMSCRIPTEN__
+extern "C" void sofaWasmKeepFrictionContact() {}
+#endif

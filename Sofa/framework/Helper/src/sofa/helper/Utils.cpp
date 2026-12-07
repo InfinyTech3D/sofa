@@ -38,7 +38,11 @@
 # include <string.h>            // for strerror()
 # include <unistd.h>            // for readlink()
 # include <errno.h>
-# include <linux/limits.h>      // for PATH_MAX
+#if defined(__EMSCRIPTEN__)
+# include <limits.h>
+#else
+# include <linux/limits.h>
+#endif
 # include <cstdlib>
 # include <sys/types.h>
 # include <pwd.h>

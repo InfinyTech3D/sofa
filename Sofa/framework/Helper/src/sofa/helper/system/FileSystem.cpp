@@ -464,7 +464,9 @@ bool FileSystem::openFileWithDefaultApplication(const std::string& filename)
             return success;
         }
 
-#ifdef WIN32
+#if defined(__EMSCRIPTEN__)
+        return false;
+#elif defined(WIN32)
         if ((INT_PTR)ShellExecuteA(nullptr, "open", filename.c_str(), nullptr, nullptr, SW_SHOWNORMAL) > 32)
             success = true;
 #elif defined(__APPLE__)
