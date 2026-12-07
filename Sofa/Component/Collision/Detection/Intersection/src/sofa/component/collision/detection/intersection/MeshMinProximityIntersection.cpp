@@ -519,3 +519,7 @@ int MeshMinProximityIntersection::computeIntersection(Point& e1, Point& e2, Outp
 }
 
 } // namespace sofa::component::collision::detection::intersection
+
+#ifdef __EMSCRIPTEN__
+extern "C" void sofaWasmKeepMeshIntersectors() {}
+#endif

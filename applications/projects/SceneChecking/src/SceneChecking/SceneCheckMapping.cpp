@@ -37,7 +37,6 @@ const std::string SceneCheckMapping::getDesc() { return "Check if the mappings a
 
 void SceneCheckMapping::doInit(sofa::simulation::Node* node)
 {
-    SOFA_UNUSED(node);
     m_nodesWithMappingNoState.clear();
     m_nodesWithMappingWrongState.clear();
 }
@@ -49,7 +48,10 @@ void SceneCheckMapping::doCheckOn(sofa::simulation::Node* node)
         if (node->mechanicalState || node->state)
         {
             const auto mappingOutput = node->mechanicalMapping->getTo();
-            const auto isAnOutput = [&mappingOutput](const sofa::core::BaseState* state) { return std::ranges::find(mappingOutput, state) != mappingOutput.end(); };
+            const auto isAnOutput = [&mappingOutput](const sofa::core::BaseState* state)
+{
+    return std::find(mappingOutput.begin(), mappingOutput.end(), state) != mappingOutput.end();
+};
 
             if (node->mechanicalState != nullptr && node->state != nullptr) // two states are present in the Node
             {

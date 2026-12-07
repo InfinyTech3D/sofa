@@ -22,7 +22,7 @@
 #include <sofa/helper/BackTrace.h>
 
 #include <csignal>
-#if !defined(WIN32) && !defined(__APPLE__)
+#if !defined(WIN32) && !defined(__APPLE__) && !defined(__EMSCRIPTEN__)
 #include <execinfo.h>
 #include <unistd.h>
 #endif
@@ -49,7 +49,7 @@ BackTrace::StackTrace BackTrace::getTrace([[maybe_unused]] size_t maxEntries)
 {
     BackTrace::StackTrace result;
 
-#if defined(__GNUC__) && !defined(__APPLE__) && !defined(WIN32)
+#if defined(__GNUC__) && !defined(__APPLE__) && !defined(WIN32) && !defined(__EMSCRIPTEN__)
     void *array[128];
     int size = backtrace(array, sizeof(array) / sizeof(array[0]));
     if (size > 0)
@@ -190,6 +190,8 @@ static std::string SigDescription(int sig)
         return "SIGTERM: a termination request was sent to the program";
         break;
     }
+
+    return "Unknown signal";
 }
 
 void BackTrace::sig(int sig)
