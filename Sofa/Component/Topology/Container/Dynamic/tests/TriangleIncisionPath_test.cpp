@@ -483,4 +483,137 @@ TEST_F(TriangleIncisionPath_test, incisionPath_pointOutsideItsTriangle)
     EXPECT_TRUE(m_geo->computeIncisionPath(center(14), center(10), 14, 13).empty());
 }
 
+
+/** Returns an empty string if the mesh after the cut [A, B] described by @param ptas is valid: topology consistent, nbr of
+ * points matching the PointToAdd, area kept, no flipped or flat triangle, each cloned point and its clone at the same place
+ * and used on opposite sides of (AB), and the mesh still in one piece (both ends are inside the mesh).
+ */
+std::string checkIncision(const TriangleIncisionPath_test& t, const Vec3& A, const Vec3& B,
+    const sofa::type::vector<std::shared_ptr<PointToAdd>>& ptas, Index nbrPointsBefore, Real areaBefore)
+{
+    auto* topo = t.m_topo;
+    if (!topo->checkTopology())
+        return "checkTopology failed";
+
+    Index nbrNew = 0;
+    for (const auto& pta : ptas)
+        nbrNew += pta->getNbrNewPoint();
+    if (topo->getNbPoints() != nbrPointsBefore + nbrNew)
+        return "nbr points " + std::to_string(topo->getNbPoints()) + " != " + std::to_string(nbrPointsBefore + nbrNew);
+
+    Real area = 0;
+    for (Index tri = 0; tri < topo->getNbTriangles(); ++tri)
+    {
+        const Real a = t.m_geo->computeTriangleArea(tri);
+        if (t.m_geo->computeTriangleNormal(tri)[2] <= 0 || a <= 1e-12 * areaBefore)
+            return "flipped or flat triangle " + std::to_string(tri);
+        area += a;
+    }
+    if (std::abs(area - areaBefore) > 1e-9 * areaBefore)
+        return "area changed";
+
+    const Vec3 AB = B - A;
+    for (const auto& pta : ptas)
+    {
+        const Index id = pta->getIdPoint(), clone = pta->getIdClone();
+        if (clone == sofa::InvalidID)
+            continue;
+        if ((t.pos(id) - t.pos(clone)).norm() > 1e-9 * AB.norm())
+            return "clone not at the same position as point " + std::to_string(id);
+        int sides[2] = { 0, 0 }; // sign of side of (AB) of the triangles using id, resp. clone
+        for (int k = 0; k < 2; ++k)
+        {
+            for (const auto tri : topo->getTrianglesAroundVertex(k == 0 ? id : clone))
+            {
+                const Real side = AB.cross(t.center(tri) - A)[2];
+                const int s = side > 0 ? 1 : -1;
+                if (sides[k] == 0) sides[k] = s;
+                else if (sides[k] != s) return "point " + std::to_string(k == 0 ? id : clone) + " used on both sides of the cut";
+            }
+        }
+        if (sides[0] == 0 || sides[1] == 0 || sides[0] == sides[1])
+            return "point " + std::to_string(id) + " and its clone not on opposite sides of the cut";
+    }
+
+    // connected components through shared edges
+    std::vector<bool> seen(topo->getNbTriangles(), false);
+    std::vector<Index> stack = { 0 };
+    seen[0] = true;
+    Index nbrSeen = 1;
+    while (!stack.empty())
+    {
+        const Index tri = stack.back();
+        stack.pop_back();
+        for (const auto e : topo->getEdgesInTriangle(tri))
+            for (const auto n : topo->getTrianglesAroundEdge(e))
+                if (!seen[n]) { seen[n] = true; nbrSeen++; stack.push_back(n); }
+    }
+    if (nbrSeen != topo->getNbTriangles())
+        return "mesh split in several pieces";
+
+    return {};
+}
+
+
+/// Cut between all pairs of triangle centers of square1 (each pair once): the cut is applied and the resulting mesh checked
+TEST_F(TriangleIncisionPath_test, incision_allCentroidPairs)
+{
+    ASSERT_TRUE(load("mesh/square1.obj"));
+    const Index nbrTris = m_topo->getNbTriangles();
+    Failures f;
+    for (Index ta = 0; ta < nbrTris; ++ta)
+    {
+        for (Index tb = ta + 1; tb < nbrTris; ++tb)
+        {
+            ASSERT_TRUE(load("mesh/square1.obj"));
+            m_topo->d_checkTopology.setValue(true);
+            const Vec3 A = center(ta), B = center(tb);
+            const Index nbrPoints = m_topo->getNbPoints();
+            Real area = 0;
+            for (Index t = 0; t < nbrTris; ++t)
+                area += m_geo->computeTriangleArea(t);
+
+            const auto ptas = m_geo->computeIncisionPath(A, B, ta, tb);
+            if (ptas.empty()) { f.add("no point to add", "ta " + std::to_string(ta) + " tb " + std::to_string(tb)); continue; }
+            m_geo->InciseAlongPath(A, B, ta, tb, ptas);
+
+            const std::string err = checkIncision(*this, A, B, ptas, nbrPoints, area);
+            if (!err.empty()) f.add(err, "ta " + std::to_string(ta) + " tb " + std::to_string(tb));
+        }
+    }
+    EXPECT_EQ(f.count, 0) << "over " << nbrTris * (nbrTris - 1) / 2 << " cuts";
+}
+
+
+/// Same cut on scaled meshes gives the same mesh
+TEST_F(TriangleIncisionPath_test, incision_scaleInvariance)
+{
+    sofa::type::vector<sofa::core::topology::BaseMeshTopology::Triangle> ref;
+    for (const Real s : { 1.0, 1e-4, 1e4 })
+    {
+        ASSERT_TRUE(load("mesh/square_2594_triangles.obj"));
+        scaleMesh(s);
+        const Vec3 A = center(100), B = center(2000);
+        m_geo->ComputeIncision(A, B, 100, 2000);
+        const auto& tris = m_topo->getTriangles();
+        if (s == 1.0)
+        {
+            ref = tris;
+            EXPECT_GT(ref.size(), 2594u);
+        }
+        else
+        {
+            EXPECT_EQ(tris.size(), ref.size()) << "scale " << s;
+            for (std::size_t i = 0; i < std::min(tris.size(), ref.size()); ++i)
+            {
+                if (tris[i][0] != ref[i][0] || tris[i][1] != ref[i][1] || tris[i][2] != ref[i][2])
+                {
+                    ADD_FAILURE() << "triangle " << i << " differs at scale " << s << ": " << tris[i] << " vs " << ref[i];
+                    break;
+                }
+            }
+        }
+    }
+}
+
 } // namespace
