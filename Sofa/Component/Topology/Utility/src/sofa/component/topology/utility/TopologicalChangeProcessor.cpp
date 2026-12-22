@@ -73,6 +73,7 @@ TopologicalChangeProcessor::TopologicalChangeProcessor()
     , d_saveIndicesAtInit(initData(&d_saveIndicesAtInit, false, "saveIndicesAtInit", "set to 'true' to save the incision to do in the init to incise even after a movement"))
     , d_epsilonSnapPath(initData(&d_epsilonSnapPath, (SReal)0.1, "epsilonSnapPath", "epsilon snap path"))
     , d_epsilonSnapBorder(initData(&d_epsilonSnapBorder, (SReal)0.25, "epsilonSnapBorder", "epsilon snap path"))
+    , d_useNewIncisionPipeline(initData(&d_useNewIncisionPipeline, false, "useNewIncisionPipeline", "use the new incision pipeline (computeIncisionPath + InciseAlongPath) instead of the legacy one"))
     , d_draw(initData(&d_draw, false, "draw", "draw information"))
     , l_topology(initLink("topology", "link to the topology container"))
     , m_topology(nullptr)
@@ -692,6 +693,19 @@ void TopologicalChangeProcessor::processTopologicalChanges()
                     findElementIndex(b, ind_tb, -1);
                 }
 
+                if (d_useNewIncisionPipeline.getValue())
+                {
+                    a_last = inciseWithNewPipeline(firstCut ? sofa::InvalidID : a_last, a, b, ind_ta, ind_tb);
+                    if (a_last == sofa::InvalidID)
+                    {
+                        msg_error() << "Invalid incision path from " << a << " to " << b;
+                        break;
+                    }
+                    ind_ta = ind_tb;
+                    firstCut = false;
+                    continue;
+                }
+
                 // Output declarations
                 sofa::type::vector<sofa::geometry::ElementType>       topoPath_list;
                 sofa::type::vector<Index> indices_list;
@@ -1260,6 +1274,21 @@ void TopologicalChangeProcessor::inciseWithSavedIndices()
         b.clear();
         b = coordinates[i];
 
+        if (d_useNewIncisionPipeline.getValue())
+        {
+            a_last = inciseWithNewPipeline(firstCut ? sofa::InvalidID : a_last, a, b, ind_ta, ind_tb);
+            if (a_last == sofa::InvalidID)
+            {
+                msg_error() << "Invalid incision path from " << a << " to " << b << " between triangles " << ind_ta << " and " << ind_tb << " at time " << getContext()->getTime();
+                break;
+            }
+            ind_ta = ind_tb;
+            firstCut = false;
+            triangleMod->notifyEndingEvent();
+            updateTriangleIncisionInformation();
+            continue;
+        }
+
         // Output declarations
         sofa::type::vector< sofa::geometry::ElementType> topoPath_list;
         sofa::type::vector<Index> indices_list;
@@ -1324,6 +1353,38 @@ void TopologicalChangeProcessor::inciseWithSavedIndices()
         //update the triangle incision information
         updateTriangleIncisionInformation();
     }
+}
+
+Index TopologicalChangeProcessor::inciseWithNewPipeline(Index a_last, const type::Vec3& a, const type::Vec3& b, Index ind_ta, Index ind_tb)
+{
+    sofa::component::topology::container::dynamic::TriangleSetGeometryAlgorithms<Vec3Types>* triangleGeo;
+    m_topology->getContext()->get(triangleGeo);
+    if (!triangleGeo)
+        return sofa::InvalidID;
+
+    // Successive cut: start from the previous end point, in any triangle around it
+    type::Vec3 start = a;
+    if (a_last != sofa::InvalidID)
+    {
+        const auto& triAroundVertex = m_topology->getTrianglesAroundVertex(a_last);
+        if (triAroundVertex.empty())
+            return sofa::InvalidID;
+        ind_ta = triAroundVertex[0];
+        const core::behavior::MechanicalState<Vec3Types>* mstate = m_topology->getContext()->get<core::behavior::MechanicalState<Vec3Types> >();
+        start = mstate->read(core::vec_id::read_access::position)->getValue()[a_last];
+    }
+
+    // epsilons are distances to a vertex in barycentric coordinates, the new pipeline snaps above a coefficient.
+    // The border threshold stays below 1 so that a cut starting exactly on a vertex snaps on it.
+    const SReal snapThreshold = 1_sreal - d_epsilonSnapPath.getValue();
+    const SReal snapThresholdBorder = std::min(1_sreal - d_epsilonSnapBorder.getValue(), 1_sreal - SReal(EQUALITY_THRESHOLD));
+
+    const auto pointsToAdd = triangleGeo->computeIncisionPath(start, b, ind_ta, ind_tb, snapThreshold, snapThresholdBorder);
+    if (pointsToAdd.empty())
+        return sofa::InvalidID;
+
+    triangleGeo->InciseAlongPath(start, b, ind_ta, ind_tb, pointsToAdd);
+    return pointsToAdd.back()->getIdPoint();
 }
 
 /**
