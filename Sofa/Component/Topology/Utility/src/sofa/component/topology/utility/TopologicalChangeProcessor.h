@@ -74,6 +74,7 @@ public:
 
     Data<SReal>  d_epsilonSnapPath; ///< epsilon snap path
     Data<SReal>  d_epsilonSnapBorder; ///< epsilon snap path
+    Data<bool>  d_useNewIncisionPipeline; ///< use computeIncisionPath + InciseAlongPath instead of the legacy incision
 
     Data<bool>  d_draw; ///< draw information
 
@@ -141,6 +142,10 @@ protected:
     void findElementIndex(type::Vec3 coord, Index& triangleIndex, Index oldTriangleIndex);
     void saveIndices();//only for incision
     void inciseWithSavedIndices();
+
+    /// Incise from @param a to @param b with the new pipeline. If @param a_last is valid, the cut starts from this point.
+    /// @return the end point of the incision to continue from, or InvalidID if no path is found
+    Index inciseWithNewPipeline(Index a_last, const type::Vec3& a, const type::Vec3& b, Index ind_ta, Index ind_tb);
 
     Index findIndexInListOfTime(SReal time);
 };
