@@ -560,6 +560,37 @@ bool TopologicalChangeManager::incisionTriangleModel(TriangleCollisionModel<sofa
         }
 
 
+        if (m_useNewIncisionPipeline)
+        {
+            // Successive cut: start from the end point of the previous one, in any triangle around it
+            Index triA = idxA;
+            if (!incision.firstCut)
+            {
+                const auto& triAroundVertex = triangleContainer->getTrianglesAroundVertex(last_indexPoint);
+                if (triAroundVertex.empty())
+                    return false;
+                triA = triAroundVertex[0];
+            }
+
+            // Input values are percentages of the barycentric coordinates, the new pipeline snaps above a coefficient.
+            // The border threshold stays below 1 so that a successive cut starting exactly on the previous end vertex snaps on it.
+            const SReal snapThreshold = 1_sreal - SReal(snapingValue) / 200_sreal;
+            const SReal snapThresholdBorder = std::min(1_sreal - SReal(snapingBorderValue) / 210_sreal, 1_sreal - SReal(EQUALITY_THRESHOLD));
+
+            const auto pointsToAdd = triangleGeometry->computeIncisionPath(coord_a, coord_b, triA, idxB, snapThreshold, snapThresholdBorder);
+            if (pointsToAdd.empty())
+                return false;
+
+            triangleGeometry->InciseAlongPath(coord_a, coord_b, triA, idxB, pointsToAdd);
+
+            // Next cut continues from the end point, unless the end has been split on a border
+            incision.indexPoint = pointsToAdd.back()->getIdPoint();
+            incision.firstCut = (pointsToAdd.back()->getIdClone() != sofa::InvalidID);
+
+            triangleModifier->notifyEndingEvent();
+            return true;
+        }
+
         // Output declarations
         sofa::type::vector< sofa::geometry::ElementType> topoPath_list;
         sofa::type::vector<Index> indices_list;
