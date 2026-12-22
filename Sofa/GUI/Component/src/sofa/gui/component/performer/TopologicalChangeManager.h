@@ -106,6 +106,10 @@ public:
      */
     void setIncisionFirstCut(bool isFirstCut);
 
+    /// Use the new incision pipeline (computeIncisionPath + InciseAlongPath) instead of the legacy one
+    /// (computeIntersectedObjectsList + SplitAlongPath + InciseAlongEdgeList) for the mouse incision
+    bool m_useNewIncisionPipeline = false;
+
 protected:
 
 private:
