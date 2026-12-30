@@ -2352,13 +2352,23 @@ type::vector< std::shared_ptr<PointToAdd> > TriangleSetGeometryAlgorithms< DataT
         return _pointsToAdd;
 
     // 4. post processing the list of intersected edges if snapping is requested
+    // Border vertices are not snapped: the cut would touch the border there and pinch the vertex
+    const auto isBorderVertex = [this](PointID v)
+    {
+        for (const EdgeID e : m_container->getEdgesAroundVertex(v))
+        {
+            if (m_container->getTrianglesAroundEdge(e).size() < 2)
+                return true;
+        }
+        return false;
+    };
     std::set <PointID> psnap;
     for (unsigned int i = 0; i < edges_list.size(); ++i)
     {
         const Edge& edge = edges[edges_list[i]];
-        if (coords_list[i] > snapThreshold)
+        if (coords_list[i] > snapThreshold && !isBorderVertex(edge[0]))
             psnap.insert(edge[0]);
-        else if (1.0 - coords_list[i] > snapThreshold)
+        else if (1.0 - coords_list[i] > snapThreshold && !isBorderVertex(edge[1]))
             psnap.insert(edge[1]);
     }
 
@@ -2539,7 +2549,10 @@ bool TriangleSetGeometryAlgorithms< DataTypes >::InciseAlongPath(const sofa::typ
         sofa::type::Vec3 entryPoint, exitPoint;
         std::size_t entryRank = 0; // position of entryPoint in the path, which goes from A to B
         sofa::Size nbrPathPoints = 0;
-        for (const auto& PTA : triSub->getPointsToAdd())
+        // snapped vertices are path points too, a triangle touched only by them must not fall back to the global cut
+        type::vector< std::shared_ptr<PointToAdd> > pathPoints = triSub->getPointsToAdd();
+        pathPoints.insert(pathPoints.end(), triSub->getSnappedPoints().begin(), triSub->getSnappedPoints().end());
+        for (const auto& PTA : pathPoints)
         {
             const auto itP = std::find(_pointsToAdd.begin(), _pointsToAdd.end(), PTA);
             if (itP == _pointsToAdd.end())
