@@ -578,10 +578,8 @@ bool TopologicalChangeManager::incisionTriangleModel(TriangleCollisionModel<sofa
             const SReal snapThresholdBorder = std::min(1_sreal - SReal(snapingBorderValue) / 210_sreal, 1_sreal - SReal(EQUALITY_THRESHOLD));
 
             const auto pointsToAdd = triangleGeometry->computeIncisionPath(coord_a, coord_b, triA, idxB, snapThreshold, snapThresholdBorder);
-            if (pointsToAdd.empty())
+            if (!triangleGeometry->InciseAlongPath(coord_a, coord_b, triA, idxB, pointsToAdd))
                 return false;
-
-            triangleGeometry->InciseAlongPath(coord_a, coord_b, triA, idxB, pointsToAdd);
 
             // Next cut continues from the end point, unless the end has been split on a border
             incision.indexPoint = pointsToAdd.back()->getIdPoint();
