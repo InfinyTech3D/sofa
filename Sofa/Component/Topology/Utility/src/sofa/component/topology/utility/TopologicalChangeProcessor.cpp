@@ -1380,10 +1380,9 @@ Index TopologicalChangeProcessor::inciseWithNewPipeline(Index a_last, const type
     const SReal snapThresholdBorder = std::min(1_sreal - d_epsilonSnapBorder.getValue(), 1_sreal - SReal(EQUALITY_THRESHOLD));
 
     const auto pointsToAdd = triangleGeo->computeIncisionPath(start, b, ind_ta, ind_tb, snapThreshold, snapThresholdBorder);
-    if (pointsToAdd.empty())
+    if (!triangleGeo->InciseAlongPath(start, b, ind_ta, ind_tb, pointsToAdd))
         return sofa::InvalidID;
 
-    triangleGeo->InciseAlongPath(start, b, ind_ta, ind_tb, pointsToAdd);
     return pointsToAdd.back()->getIdPoint();
 }
 
