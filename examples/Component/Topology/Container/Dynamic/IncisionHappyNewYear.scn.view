@@ -1,0 +1,19 @@
+<?xml version="1.0" ?>
+<Camera version="1.0">
+    <!--Vector of 3 reals (x, y, z)-->
+    <position value="5 -5.5 12" />
+    <!--Quaternion (x, y, z, w)-->
+    <orientation value="0.316228 0 0 0.948683" />
+    <!--Vector of 3 reals (x, y, z)-->
+    <lookAt value="5 4.4 -1.2" />
+    <!--Real-->
+    <fieldOfView value="45" />
+    <!--Real-->
+    <distance value="16.5" />
+    <!--Real-->
+    <zNear value="0" />
+    <!--Real-->
+    <zFar value="0" />
+    <!--Int (0 -> Perspective, 1 -> Orthographic)-->
+    <type value="0" />
+</Camera>
