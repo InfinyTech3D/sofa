@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <!-- Demo of the new incision pipeline: the 4 letters SOFA are cut out of a textured tissue. Incision paths are defined in: ./IncisionHappyNewYear.txt -->
-<Node name="root" gravity="0 0 -30" dt="0.01">
+<Node name="root" gravity="0 0 -10" dt="0.01">
     <RequiredPlugin pluginName="Sofa.Component.Collision.Geometry"/> <!-- Needed to use components [TriangleCollisionModel] -->
     <RequiredPlugin pluginName="Sofa.Component.Constraint.Projective"/> <!-- Needed to use components [FixedProjectiveConstraint] -->
     <RequiredPlugin pluginName="Sofa.Component.Engine.Select"/> <!-- Needed to use components [BoxROI] -->
@@ -37,7 +37,7 @@
         <!-- Hold the centre of the letters O and A, so that only the 4 letters fall -->
         <BoxROI template="Vec3" name="box_centers" box="3.487 1.8 -0.5 4.147 3.3 0.5  8.22 2.665 -0.5 8.88 3.505 0.5"/>
         <FixedProjectiveConstraint template="Vec3" name="fixedCenters" indices="@box_centers.indices"/>
-        <TriangularFEMForceField template="Vec3" name="FEM" method="large" poissonRatio="0.45" youngModulus="300000" />
+        <TriangularFEMForceField template="Vec3" name="FEM" method="large" poissonRatio="0.45" youngModulus="1000000" />
         <TriangularBendingSprings template="Vec3" name="FEM-Bend" stiffness="3000000" damping="1" />
         <TriangleCollisionModel name="default7" selfCollision="true" />
         <Node name="edges">
