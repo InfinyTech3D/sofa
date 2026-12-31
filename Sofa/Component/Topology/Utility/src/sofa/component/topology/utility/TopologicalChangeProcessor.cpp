@@ -798,6 +798,7 @@ void TopologicalChangeProcessor::saveIndices()
 {
     triangleIncisionInformation.clear();
     linesAboutIncision.clear();
+    m_lastIncisionEnd = sofa::InvalidID;
 
     std::vector<std::string> listInTheFile;
     listInTheFile.clear();
@@ -967,6 +968,8 @@ void TopologicalChangeProcessor::saveIndices()
             {
                 equal &= ( fabs( triangleIncisionInformation[i].coordinates.front()[j] - triangleIncisionInformation[i-1].coordinates.back()[j]) < epsilon );
             }
+
+            triangleIncisionInformation[i].isStartOnPreviousEnd = equal;
 
             if (equal &&  triangleIncisionInformation[i].coordinates.size() > 1)
             {
@@ -1310,6 +1313,9 @@ void TopologicalChangeProcessor::inciseWithSavedIndices()
     a.clear();
     a = coordinates[0];
 
+    // The end of the previous incision may have been snapped away from its position in the file: continue from the point itself
+    const Index startPoint = triangleIncisionInformation[indexOfTime].isStartOnPreviousEnd ? m_lastIncisionEnd : sofa::InvalidID;
+
     Index ind_tb = 0;
     for (size_t i =1; i < triangleIncisionInformation[indexOfTime].triangleIndices.size(); ++i)
     {
@@ -1321,7 +1327,8 @@ void TopologicalChangeProcessor::inciseWithSavedIndices()
 
         if (d_useNewIncisionPipeline.getValue())
         {
-            a_last = inciseWithNewPipeline(firstCut ? sofa::InvalidID : a_last, a, b, ind_ta, ind_tb);
+            a_last = inciseWithNewPipeline(firstCut ? startPoint : a_last, a, b, ind_ta, ind_tb);
+            m_lastIncisionEnd = a_last;
             if (a_last == sofa::InvalidID)
             {
                 msg_error() << "Invalid incision path from " << a << " to " << b << " between triangles " << ind_ta << " and " << ind_tb << " at time " << getContext()->getTime();

@@ -150,6 +150,8 @@ protected:
     void saveIndices();//only for incision
     void inciseWithSavedIndices();
 
+    Index m_lastIncisionEnd { sofa::InvalidID }; ///< end point of the last incision done with the new pipeline
+
     /// Incise from @param a to @param b with the new pipeline. If @param a_last is valid, the cut starts from this point.
     /// @return the end point of the incision to continue from, or InvalidID if no path is found
     Index inciseWithNewPipeline(Index a_last, const type::Vec3& a, const type::Vec3& b, Index ind_ta, Index ind_tb);
@@ -166,6 +168,7 @@ public:
     std::vector<Index>      triangleIndices;
     std::vector<type::Vec3>                barycentricCoordinates;
     SReal                                           timeToIncise;
+    bool isStartOnPreviousEnd { false }; ///< the incision begins where the previous one ends
 
     std::vector<type::Vec3>                coordinates;
 
