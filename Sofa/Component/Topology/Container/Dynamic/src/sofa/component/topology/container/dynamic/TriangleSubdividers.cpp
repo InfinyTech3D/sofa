@@ -616,4 +616,75 @@ bool TriangleSubdivider::subdivide_2Node(const sofa::type::fixed_array<sofa::typ
 }
 
 
+void cutTrianglesAroundVertex(const type::vector<TriangleToAdd*>& triangles, const type::vector< std::shared_ptr<PointToAdd> >& path, std::size_t i)
+{
+    const PointID vertex = path[i]->getIdPoint();
+    const PointID clone = path[i]->getIdClone();
+    const PointID previous = (i > 0) ? path[i - 1]->getIdPoint() : sofa::InvalidID;
+    const PointID next = (i + 1 < path.size()) ? path[i + 1]->getIdPoint() : sofa::InvalidID;
+
+    const auto originalId = [&path](PointID id) // the triangles may already use the clones
+    {
+        for (const auto& PTA : path)
+        {
+            if (PTA->getIdClone() == id)
+                return PTA->getIdPoint();
+        }
+        return id;
+    };
+
+    struct FanTriangle
+    {
+        PointID* vertexId; // id of the vertex in the triangle
+        PointID first, second; // the 2 other vertices, in the orientation of the triangle
+        bool isRight;
+    };
+    type::vector<FanTriangle> fan;
+    type::vector<std::size_t> todo;
+    bool isCutFound = false;
+    for (TriangleToAdd* TTA : triangles)
+    {
+        for (unsigned int k = 0; k < 3; ++k)
+        {
+            PointID& id = TTA->m_triangle[k];
+            if (id != vertex && id != clone)
+                continue;
+
+            const PointID first = originalId(TTA->m_triangle[(k + 1) % 3]);
+            const PointID second = originalId(TTA->m_triangle[(k + 2) % 3]);
+            const bool isRight = (second == next || first == previous);
+            isCutFound |= isRight || first == next || second == previous;
+            if (isRight)
+                todo.push_back(fan.size());
+            fan.push_back({ &id, first, second, isRight });
+            break;
+        }
+    }
+
+    if (!isCutFound)
+        return;
+
+    // spread the right side to the neighbors, without crossing the cut
+    while (!todo.empty())
+    {
+        const FanTriangle current = fan[todo.back()];
+        todo.pop_back();
+        for (std::size_t j = 0; j < fan.size(); ++j)
+        {
+            FanTriangle& other = fan[j];
+            const bool isNeighbor = (other.first == current.second && other.first != next && other.first != previous)
+                || (other.second == current.first && other.second != next && other.second != previous);
+            if (!other.isRight && isNeighbor)
+            {
+                other.isRight = true;
+                todo.push_back(j);
+            }
+        }
+    }
+
+    for (const FanTriangle& triangle : fan)
+        *triangle.vertexId = triangle.isRight ? clone : vertex;
+}
+
+
 } //namespace sofa::component::topology::container::dynamic

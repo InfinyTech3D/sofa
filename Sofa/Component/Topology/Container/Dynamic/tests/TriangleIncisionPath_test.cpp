@@ -684,6 +684,40 @@ TEST_F(TriangleIncisionPath_test, incision_flatTriangleOnPath)
     EXPECT_FALSE(m_geo->InciseAlongPath(A, B, 100, 2000, {})) << "empty path";
 }
 
+/// Cut continued from the end of a previous one, going straight on or turning: the 2 cuts should form a single open slit
+TEST_F(TriangleIncisionPath_test, incision_chainedCuts)
+{
+    for (const Real snapBorder : { 0.75, 0.9999 }) // first cut ending on a vertex, or inside a triangle
+    {
+        for (const Vec3 C : { Vec3(1.6, 0.1, 0), Vec3(0.6, 1.4, 0), Vec3(0.4, -1.4, 0), Vec3(-1.2, 0.8, 0), Vec3(-1.2, -0.8, 0) })
+        {
+            std::ostringstream context;
+            context << "snapBorder " << snapBorder << ", C " << C;
+            SCOPED_TRACE(context.str());
+            Vec3 A(-1.3, 0.1, 0), B(0.55, 0.08, 0);
+            Index ta, tb;
+            ASSERT_NO_FATAL_FAILURE(loadBentPlane(0, 0, A, B, ta, tb));
+            m_topo->d_checkTopology.setValue(true);
+            const Index nbrBorderBefore = nbrBorderEdges();
+
+            const auto firstCut = m_geo->computeIncisionPath(A, B, ta, tb, 0.9, snapBorder);
+            ASSERT_TRUE(m_geo->InciseAlongPath(A, B, ta, tb, firstCut));
+            const Index tip = firstCut.back()->getIdPoint();
+            const Vec3 start = pos(tip);
+            const Index tStart = m_topo->getTrianglesAroundVertex(tip)[0], tc = locate(C);
+            EXPECT_TRUE(m_geo->computeIncisionPath(start, start, tStart, tStart, 0.9, snapBorder).empty()); // both ends on the same vertex
+            const auto secondCut = m_geo->computeIncisionPath(start, C, tStart, tc, 0.9, snapBorder);
+            ASSERT_FALSE(secondCut.empty());
+            EXPECT_EQ(secondCut.front()->getIdPoint(), tip);
+            ASSERT_TRUE(m_geo->InciseAlongPath(start, C, tStart, tc, secondCut));
+
+            EXPECT_TRUE(m_topo->checkTopology());
+            EXPECT_EQ(findPinchedVertex(m_topo), sofa::InvalidID);
+            EXPECT_EQ(nbrBorderEdges(), nbrBorderBefore + 2 * (firstCut.size() - 1 + secondCut.size() - 1));
+        }
+    }
+}
+
 /// Same cut on scaled meshes gives the same mesh
 TEST_F(TriangleIncisionPath_test, incision_scaleInvariance)
 {

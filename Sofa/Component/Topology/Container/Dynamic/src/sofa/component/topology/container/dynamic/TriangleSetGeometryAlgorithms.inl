@@ -2530,6 +2530,11 @@ type::vector< std::shared_ptr<PointToAdd> > TriangleSetGeometryAlgorithms< DataT
         msg_warning() << "computeIncisionPath: start and end points are both snapped on edge " << _borderElemIds[0] << ", cut not supported.";
         return {};
     }
+    if (_elemBorders[0] == sofa::geometry::ElementType::POINT && _elemBorders[1] == sofa::geometry::ElementType::POINT && _borderElemIds[0] == _borderElemIds[1])
+    {
+        msg_warning() << "computeIncisionPath: start and end points are both snapped on vertex " << _borderElemIds[0] << ", nothing to cut.";
+        return {};
+    }
 
     // Start the path from the triangle around a snapped vertex facing the cut, and end it in the one it arrives from.
     // Done once both ends are snapped: the direction is the one between the snapped points.
@@ -2815,6 +2820,16 @@ bool TriangleSetGeometryAlgorithms< DataTypes >::InciseAlongPath(const sofa::typ
         {
             triSub->cutTriangles(ptA, ptB, triNorm);
         }
+    }
+
+    // Around a split vertex, some triangles are not crossed by the path: their side can't be found from their own path points
+    type::vector<TriangleToAdd*> newTriangles;
+    for (const auto& triSub : m_subviders)
+        newTriangles.insert(newTriangles.end(), triSub->getTrianglesToAdd().begin(), triSub->getTrianglesToAdd().end());
+    for (std::size_t i = 0; i < _pointsToAdd.size(); ++i)
+    {
+        if (_pointsToAdd[i]->getAncestorType() == sofa::geometry::ElementType::POINT && _pointsToAdd[i]->getIdClone() != sofa::InvalidID)
+            cutTrianglesAroundVertex(newTriangles, _pointsToAdd, i);
     }
 
 

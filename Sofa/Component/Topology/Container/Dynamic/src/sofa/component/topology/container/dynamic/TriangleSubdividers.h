@@ -139,4 +139,13 @@ protected:
 };
 
 
+/** Set the side of the cut of the triangles around @param path [i], an existing vertex split by the cut: the ones on the right
+* side use its clone. The sides are given by the edges of the path, and then spread to the other triangles around the vertex.
+* To be called after @sa TriangleSubdivider::cutTriangles, for which a triangle only touched by this vertex may be on the wrong side
+* @param triangles all the triangles to add of the cut
+*/
+SOFA_COMPONENT_TOPOLOGY_CONTAINER_DYNAMIC_API void cutTrianglesAroundVertex(const type::vector<TriangleToAdd*>& triangles,
+    const type::vector< std::shared_ptr<PointToAdd> >& path, std::size_t i);
+
+
 } //namespace sofa::component::topology::container::dynamic
